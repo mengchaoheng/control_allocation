@@ -18,7 +18,7 @@ clear; clc;
 m = 0.75;
 J = diag([2.5, 2.1, 4.3])*1e-3;   % kg*m^2
 
-CT = 8.5;                          % max thrust per normalized actuator [N] =Fmax = ct*O_max^2 ，我们在sdf文件取O_max=2.3726e+03
+CT = 8.5;% max thrust per normalized actuator [N] =Fmax = ct*O_max^2 ，我们在sdf文件取O_max=2.3726e+03
   
 ct = 1.51e-6;  % motorConstant
 cq = 2.37e-8; 
@@ -64,8 +64,8 @@ for i = 1:4
     force  = CT * axis;
     B3(:,i) = [moment; force];
 end
-
-% in px4:
+% B3=B2*CT
+% in px4:B3实际上是效应矩阵B2乘最大推力CT。CT就是最大推力
 [D, B3_norm, mix_norm, scale, mix_raw] = px4_normalize_B(B3, true);
 B_px4 = [B3(6,:); B3(1:3,:)] % [Fz; Mx; My; Mz]
 B_px4_norm=[B3_norm(6,:); B3_norm(1:3,:)]

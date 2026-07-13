@@ -6,6 +6,7 @@ I_z = 0.012668;
 L_1 = 0.2398;
 L_2 = 0.0664;
 L_3 = 0.3145;
+I = diag([I_x, I_y, I_z]);
 Omega_max=1555;%
 Omega_min=466;%
 m=2.05;
@@ -64,18 +65,18 @@ d = 60*pi/180;
 ulim = 0.6981;  
 
 B = zeros(3, 8);
-B(1,1:6) = [-L_1, -cos(d)*L_1, cos(d)*L_1, L_1, cos(d)*L_1, -cos(d)*L_1] * k_cs / I_x;
-B(2,1:6) = [0, sin(d)*L_1, sin(d)*L_1, 0, -sin(d)*L_1, -sin(d)*L_1] * k_cs / I_y;
-B(3,1:6) = ones(1,6) * L_2 * k_cs / I_z;
+B(1,1:6) = [-L_1, -cos(d)*L_1, cos(d)*L_1, L_1, cos(d)*L_1, -cos(d)*L_1] * k_cs;
+B(2,1:6) = [0, sin(d)*L_1, sin(d)*L_1, 0, -sin(d)*L_1, -sin(d)*L_1] * k_cs;
+B(3,1:6) = ones(1,6) * L_2 * k_cs;
 
 % 若悬停时 u7/u8 不参与，保持 B(:,7:8)=0 即可。
 % 若固定翼要恢复 elevon，把 B(3,7:8) 填成对应非零值。
-B(3,7) =  k_wing * L_3 / I_z; % 论文中 k_wing= k_e * V^2_a, 这里隐去风速
-B(3,8) = -k_wing * L_3 / I_z;
+B(3,7) =  k_wing * L_3; % 论文中 k_wing= k_e * V^2_a, 这里隐去风速
+B(3,8) = -k_wing * L_3;
 
 % 对应 PX4 内置 PseudoInverse/SequentialDesaturation 的实际单位化过程：
 % updateControlAllocationMatrixScale() + normalizeControlAllocationMatrix()。
-[D, B_norm, mix_norm, scale, mix_raw] = px4_normalize_B(B, true)
+[D, B_norm, mix_norm, scale, mix_raw] = px4_normalize_B(B*ulim, true)
  
 % PX4 control_allocator 打印出来的 SHW09 悬停分配矩阵。
 % 控制量顺序: y = [Mx; My; Mz]
@@ -115,11 +116,19 @@ disp(scale_px4.');
 
 disp('B_norm_px4 = D_px4 * B_px4 =');
 disp(B_norm_px4);
-% U = (1/umax) * E单位矩阵 
-% D * B = D_px4 * B_px4,
-% INDI 控制器增益
-% k = D^-1 * k_px4 / U，即
+% D * B = D_px4 * B_px4,  
+% U = umax * E单位矩阵 
+% 分配模型 v=Bu -> D * v = D * B * U * u_norm = B_norm * u_norm，注意D是对B*U的单位化,
+
+% px4: v_px4 = k_px4 * e = D_px4 * B_px4 * u_px4 = B_norm * u_px4 
+% (px4控制器输出v_px4已经单位化，操纵面u_px4也默认单位化，实际用于分配的是B_norm=D_px4 * B_px4)
+% INDI: v=I*k_indi * e,  D * v = D * B * U * u_indi = B_norm * u_indi  
+% (INDI单位化需要两边同乘D)
+% 要使u_indi接近u_px4
+% D *I* k_indi * e = k_px4 * e
+% 因此控制器增益
+% k = (D*I)^-1 * k_px4 ，即
 k_px4 =  [0.2;0.2;0.2];
-k_indi= inv(D) * k_px4 * ulim
+k_indi= inv(D*I) * k_px4
 % 内置分配非单位化的情形，还需要* inv(D_px4)
-k_indi = inv(D) * inv(D_px4) * k_px4 * ulim
+k_indi = inv(D*I) * inv(D_px4) * k_px4

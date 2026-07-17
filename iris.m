@@ -65,10 +65,15 @@ for i = 1:4
     B3(:,i) = [moment; force];
 end
 % B3=B2*CT
-% in px4:B3实际上是效应矩阵B2乘最大推力CT。CT就是最大推力
-[D, B3_norm, mix_norm, scale, mix_raw] = px4_normalize_B(B3, true);
+% px4里使用的是B3，实际上是效应矩阵B2乘最大推力CT。CT就是最大推力
+[D3, B3_norm, mix_norm, scale, mix_raw] = px4_normalize_B(B3, true);
 B_px4 = [B3(6,:); B3(1:3,:)] % [Fz; Mx; My; Mz]
+D = D3(1:3,1:3) 
 B_px4_norm=[B3_norm(6,:); B3_norm(1:3,:)]
 
 % in this simulation:
 B = [B2(6,:); B2(1:3,:)] % [Fz; Mx; My; Mz]
+
+
+k_px4 =  [0.038;0.038;0.047];
+k_indi =  inv(D*J) * k_px4 
